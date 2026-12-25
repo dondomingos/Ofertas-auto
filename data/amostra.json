@@ -1,0 +1,7 @@
+[
+  {"itemId": 1001, "productName": "[TESTE] Suporte Celular Veicular Magnético para Saída de Ar", "priceMin": "24.90", "priceDiscountRate": 45, "commissionRate": "0.12", "sales": 8500, "ratingStar": 4.8, "imageUrl": "", "shopName": "Loja Teste", "offerLink": "https://shopee.com.br/"},
+  {"itemId": 1002, "productName": "[TESTE] Compressor de Ar Portátil Digital 12V para Pneus", "priceMin": "119.90", "priceDiscountRate": 30, "commissionRate": "0.08", "sales": 2300, "ratingStar": 4.7, "imageUrl": "", "shopName": "Loja Teste", "offerLink": "https://shopee.com.br/"},
+  {"itemId": 1003, "productName": "[TESTE] Kit 10 Panos Microfibra Automotivo 40x40", "priceMin": "34.90", "priceDiscountRate": 10, "commissionRate": "0.10", "sales": 640, "ratingStar": 4.6, "imageUrl": "", "shopName": "Loja Teste", "offerLink": "https://shopee.com.br/"},
+  {"itemId": 1004, "productName": "[TESTE] Capa de Chuva Motoqueiro PVC Usado", "priceMin": "49.90", "priceDiscountRate": 50, "commissionRate": "0.10", "sales": 900, "ratingStar": 4.9, "imageUrl": "", "shopName": "Loja Teste", "offerLink": "https://shopee.com.br/"},
+  {"itemId": 1005, "productName": "[TESTE] Scanner OBD2 Bluetooth ELM327", "priceMin": "39.90", "priceDiscountRate": 5, "commissionRate": "0.06", "sales": 15, "ratingStar": 4.2, "imageUrl": "", "shopName": "Loja Teste", "offerLink": "https://shopee.com.br/"}
+]

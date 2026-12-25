@@ -1,0 +1,56 @@
+name: Bot de ofertas
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"   # a cada 30 min (horário UTC)
+  workflow_dispatch:
+    inputs:
+      fonte:
+        description: "De onde vêm os produtos"
+        type: choice
+        options: [shopee, amostra]
+        default: shopee
+      modo_teste:
+        description: "Modo teste (não publica nada, só mostra no log)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-ofertas
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Rodar o bot
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
+          TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
+          FONTE: ${{ github.event.inputs.fonte || 'shopee' }}
+          MODO_TESTE: ${{ github.event.inputs.modo_teste == 'true' && '1' || '0' }}
+        run: python main.py
+
+      - name: Salvar histórico de preços
+        if: ${{ github.event.inputs.fonte != 'amostra' }}
+        run: |
+          git config user.name "bot-ofertas"
+          git config user.email "bot-ofertas@users.noreply.github.com"
+          git add data/ofertas.db
+          git diff --cached --quiet || git commit -m "Atualiza histórico de preços" && git push
