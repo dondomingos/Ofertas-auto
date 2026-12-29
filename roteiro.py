@@ -82,7 +82,7 @@ def _escolher_modelo(chave: str) -> str:
         lite = sorted([n for n in estaveis if "flash-lite" in n], reverse=True)
         flash = sorted([n for n in estaveis if "flash" in n and "lite" not in n], reverse=True)
         _modelo_escolhido = (lite or flash or estaveis or nomes)[0]
-    print(f"Modelo do Gemini: {_modelo_escolhido}")
+    print(f"Modelo do Gemini: {_modelo_escolhido} (disponíveis: {len(nomes)}; ex.: {', '.join(nomes[:6])})")
     return _modelo_escolhido
 
 
@@ -101,7 +101,8 @@ def gerar(p: dict) -> dict:
                   "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}},
             timeout=60,
         )
-        r.raise_for_status()
+        if not r.ok:
+            raise RuntimeError(f"{r.status_code}: {r.text[:300]}")
         texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
         dados = json.loads(texto)
         assert len(dados["cenas"]) >= 3
