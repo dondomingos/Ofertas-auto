@@ -129,13 +129,17 @@ def main() -> None:
     for pts, motivo, p in revisar:
         com = p["preco"] * p["comissao"]
         valor = f"{com:.2f}".replace(".", ",")
-        cabecalho = (f"👀 <b>Revisar</b> (score {pts}: {motivo})\n"
-                     f"💰 Sua comissão estimada: R$ {valor} ({p['comissao']:.0%}) por venda\n\n")
-        texto = cabecalho + formatar_post(p, motivo)
+        # 1) o post limpo, pronto para encaminhar ao canal
+        texto = formatar_post(p, motivo)
+        # 2) uma nota só para você, que não deve ser encaminhada
+        nota = (f"👆 <b>Para revisar</b> · score {pts} ({motivo})\n"
+                f"💰 Comissão estimada: R$ {valor} ({p['comissao']:.0%}) por venda\n"
+                "Gostou? Encaminhe só o post de cima para o canal.")
         print(f"\n[REVISAR score {pts}] {motivo} | {p['nome'][:60]}")
         if tg and admin:
             try:
                 tg.enviar(admin.strip(), texto, p["imagem"])
+                tg.enviar(admin.strip(), nota)
                 db.registrar_post(con, p["id"], p["preco"], "revisao")
                 db.salvar_produto(con, p)
             except Exception as e:
