@@ -45,7 +45,7 @@ class ShopeeAPI:
             except Exception:
                 if i == tentativas - 1:
                     raise
-                time.sleep(3 * (i + 1))
+                time.sleep(5 * (i + 1))
 
     def _post_uma_vez(self, query: str, variables: dict) -> dict:
         payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))

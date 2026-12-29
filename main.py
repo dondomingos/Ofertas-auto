@@ -45,7 +45,7 @@ def coletar(fonte: str) -> list[dict]:
                 produtos.setdefault(p["id"], p)
         except Exception as e:  # uma busca com erro não derruba as outras
             print(f"[aviso] busca '{palavra}' falhou: {e}")
-        time.sleep(1)
+        time.sleep(2.5)  # espaça as buscas para evitar o erro 10000
     return list(produtos.values())
 
 
