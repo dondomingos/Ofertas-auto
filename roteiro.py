@@ -57,16 +57,46 @@ def modelo_fixo(p: dict) -> dict:
     }
 
 
+_modelo_escolhido = None
+
+
+def _escolher_modelo(chave: str) -> str:
+    """Usa GEMINI_MODELO se existir; senão pega o 'flash-lite' (ou 'flash') mais novo disponível."""
+    global _modelo_escolhido
+    if _modelo_escolhido:
+        return _modelo_escolhido
+    try:
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
+                         params={"key": chave, "pageSize": 200}, timeout=30)
+        r.raise_for_status()
+        nomes = [m["name"].split("/", 1)[1] for m in r.json().get("models", [])
+                 if "generateContent" in m.get("supportedGenerationMethods", [])]
+    except Exception as e:
+        print(f"[aviso] não consegui listar os modelos do Gemini ({e}).")
+        nomes = []
+    if MODELO in nomes or not nomes:
+        _modelo_escolhido = MODELO
+    else:
+        estaveis = [n for n in nomes if "preview" not in n and "exp" not in n and "tts" not in n
+                    and "image" not in n and "live" not in n and n.startswith("gemini")]
+        lite = sorted([n for n in estaveis if "flash-lite" in n], reverse=True)
+        flash = sorted([n for n in estaveis if "flash" in n and "lite" not in n], reverse=True)
+        _modelo_escolhido = (lite or flash or estaveis or nomes)[0]
+    print(f"Modelo do Gemini: {_modelo_escolhido}")
+    return _modelo_escolhido
+
+
 def gerar(p: dict) -> dict:
     chave = os.getenv("GEMINI_API_KEY")
     if not chave:
         return modelo_fixo(p)
+    modelo = _escolher_modelo(chave.strip())
     prompt = PROMPT.format(nome=p["nome"], preco=_preco_br(p["preco"]),
                            nota=f"{p['avaliacao']:.1f}", vendas=p["vendas"])
     try:
         r = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{MODELO}:generateContent",
-            params={"key": chave},
+            f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
+            params={"key": chave.strip()},
             json={"contents": [{"parts": [{"text": prompt}]}],
                   "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}},
             timeout=60,
