@@ -1,0 +1,85 @@
+"""Gera vídeos narrados das ofertas aprovadas e manda para o seu Telegram.
+
+Fluxo:
+  1. Lê o canal: toda oferta que você encaminhou para lá vira "aprovada".
+  2. Para cada aprovada ainda sem vídeo: roteiro -> narração -> vídeo.
+  3. Envia o vídeo e a legenda pronta para o seu chat privado.
+
+MODO=teste pega o produto mais bem avaliado de uma busca na Shopee,
+só para ver como o vídeo fica (não depende de aprovação).
+"""
+
+import os
+import sys
+from pathlib import Path
+
+import requests
+
+import aprovacao
+import db
+import roteiro
+from shopee import ShopeeAPI
+
+MAX_VIDEOS_POR_EXECUCAO = 3
+SAIDA = Path(__file__).parent / "saida"
+
+
+def enviar_video(token: str, chat: str, arquivo: Path, legenda: str) -> None:
+    with open(arquivo, "rb") as fh:
+        r = requests.post(
+            f"https://api.telegram.org/bot{token.strip()}/sendVideo",
+            data={"chat_id": chat.strip(), "caption": legenda[:1024], "supports_streaming": "true"},
+            files={"video": (arquivo.name, fh, "video/mp4")},
+            timeout=180,
+        )
+    if not r.ok:
+        raise RuntimeError(f"Telegram recusou o vídeo ({r.status_code}): {r.text[:200]}")
+
+
+def produto_teste() -> dict:
+    api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
+    itens = [p for p in api.buscar("suporte celular carro", 20) if p["imagem"] and p["avaliacao"] >= 4.6]
+    itens.sort(key=lambda p: p["vendas"], reverse=True)
+    return itens[0]
+
+
+def main() -> None:
+    from video import gerar_video  # importa aqui para o erro de dependência ficar claro
+
+    token, admin = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_ADMIN")
+    if not token or not admin:
+        sys.exit("Faltam os Secrets TELEGRAM_TOKEN e TELEGRAM_ADMIN.")
+    SAIDA.mkdir(exist_ok=True)
+    con = db.conectar()
+
+    if os.getenv("MODO", "") == "teste":
+        produtos = [produto_teste()]
+        print(f"Modo teste: {produtos[0]['nome'][:70]}")
+    else:
+        novos = aprovacao.buscar_aprovados(con, token)
+        print(f"Aprovados agora pelo canal: {len(novos)}")
+        ids = db.aprovados_sem_video(con, MAX_VIDEOS_POR_EXECUCAO)
+        produtos = [p for p in (db.produto_por_id(con, i) for i in ids) if p]
+        print(f"Vídeos a gerar: {len(produtos)}")
+
+    for p in produtos:
+        try:
+            r = roteiro.gerar(p)
+            arq = SAIDA / f"{p['id'].replace(':', '_')}.mp4"
+            gerar_video(p, r, arq)
+            legenda = (f"🎬 Vídeo pronto: {r.get('nome_curto', p['nome'][:40])}\n\n"
+                       f"Legenda sugerida (copie ao postar):\n{r['legenda']}\n\n"
+                       f"Link de afiliado: {p['link']}\n"
+                       "Lembre de marcar como conteúdo de afiliado/IA ao postar.")
+            enviar_video(token, admin, arq, legenda)
+            if os.getenv("MODO", "") != "teste":
+                db.marcar_video_feito(con, p["id"])
+            print(f"Enviado: {arq.name} ({arq.stat().st_size // 1024} KB)")
+        except Exception as e:
+            print(f"[erro] {p['id']}: {e}")
+        con.commit()
+    con.close()
+
+
+if __name__ == "__main__":
+    main()

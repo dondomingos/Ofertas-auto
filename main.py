@@ -120,6 +120,8 @@ def main() -> None:
             try:
                 tg.enviar(canal.strip(), texto, p["imagem"])
                 db.registrar_post(con, p["id"], p["preco"], "canal")
+                db.salvar_produto(con, p)
+                db.marcar_aprovado(con, p["id"])
             except Exception as e:
                 print(f"[erro] {e}")
             time.sleep(3)
@@ -135,6 +137,7 @@ def main() -> None:
             try:
                 tg.enviar(admin.strip(), texto, p["imagem"])
                 db.registrar_post(con, p["id"], p["preco"], "revisao")
+                db.salvar_produto(con, p)
             except Exception as e:
                 print(f"[erro] {e}")
 

@@ -23,6 +23,22 @@ def conectar(caminho: str | Path = CAMINHO) -> sqlite3.Connection:
             coletado_em TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_precos ON precos (produto_id, coletado_em);
+        CREATE TABLE IF NOT EXISTS produtos (
+            produto_id TEXT PRIMARY KEY,
+            link TEXT,
+            dados TEXT NOT NULL,
+            salvo_em TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_produtos_link ON produtos (link);
+        CREATE TABLE IF NOT EXISTS aprovados (
+            produto_id TEXT PRIMARY KEY,
+            aprovado_em TEXT NOT NULL,
+            video_em TEXT
+        );
+        CREATE TABLE IF NOT EXISTS estado (
+            chave TEXT PRIMARY KEY,
+            valor TEXT
+        );
         CREATE TABLE IF NOT EXISTS posts (
             produto_id TEXT NOT NULL,
             preco REAL NOT NULL,
@@ -78,3 +94,51 @@ def contar_hoje(con, destino: str, inicio_dia_iso: str) -> int:
         "SELECT COUNT(*) FROM posts WHERE destino = ? AND postado_em >= ?",
         (destino, inicio_dia_iso),
     ).fetchone()[0]
+
+
+def salvar_produto(con, p: dict) -> None:
+    import json
+    con.execute(
+        "INSERT OR REPLACE INTO produtos VALUES (?, ?, ?, ?)",
+        (p["id"], p["link"], json.dumps(p, ensure_ascii=False), agora().isoformat()),
+    )
+
+
+def produto_por_link(con, link: str):
+    import json
+    linha = con.execute("SELECT dados FROM produtos WHERE link = ?", (link,)).fetchone()
+    return json.loads(linha[0]) if linha else None
+
+
+def produto_por_id(con, produto_id: str):
+    import json
+    linha = con.execute("SELECT dados FROM produtos WHERE produto_id = ?", (produto_id,)).fetchone()
+    return json.loads(linha[0]) if linha else None
+
+
+def marcar_aprovado(con, produto_id: str) -> bool:
+    cur = con.execute(
+        "INSERT OR IGNORE INTO aprovados (produto_id, aprovado_em) VALUES (?, ?)",
+        (produto_id, agora().isoformat()),
+    )
+    return cur.rowcount > 0
+
+
+def aprovados_sem_video(con, limite: int) -> list[str]:
+    return [r[0] for r in con.execute(
+        "SELECT produto_id FROM aprovados WHERE video_em IS NULL ORDER BY aprovado_em LIMIT ?",
+        (limite,),
+    )]
+
+
+def marcar_video_feito(con, produto_id: str) -> None:
+    con.execute("UPDATE aprovados SET video_em = ? WHERE produto_id = ?", (agora().isoformat(), produto_id))
+
+
+def ler_estado(con, chave: str, padrao=None):
+    linha = con.execute("SELECT valor FROM estado WHERE chave = ?", (chave,)).fetchone()
+    return linha[0] if linha else padrao
+
+
+def gravar_estado(con, chave: str, valor) -> None:
+    con.execute("INSERT OR REPLACE INTO estado VALUES (?, ?)", (chave, str(valor)))

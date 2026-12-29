@@ -1,0 +1,55 @@
+name: Vídeos das ofertas aprovadas
+
+on:
+  schedule:
+    - cron: "17 13,18,23 * * *"   # 10h17, 15h17 e 20h17 em Brasília
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
+        type: choice
+        options: [normal, teste]
+        default: teste
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bot-ofertas
+  cancel-in-progress: false
+
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar ffmpeg e dependências
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          pip install -r requirements.txt
+
+      - name: Gerar e enviar vídeos
+        env:
+          SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
+          SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MODO: ${{ github.event.inputs.modo || 'normal' }}
+          PYTHONUNBUFFERED: "1"
+        run: python videos.py
+
+      - name: Salvar aprovações
+        if: ${{ github.event.inputs.modo != 'teste' }}
+        run: |
+          git config user.name "bot-ofertas"
+          git config user.email "bot-ofertas@users.noreply.github.com"
+          git add data/ofertas.db
+          git diff --cached --quiet || (git commit -m "Atualiza aprovações e vídeos" && git pull --rebase -q && git push)
