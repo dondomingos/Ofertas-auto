@@ -9,7 +9,7 @@ import re
 
 import requests
 
-MODELO = os.getenv("GEMINI_MODELO", "gemini-2.5-flash-lite")
+MODELO = os.getenv("GEMINI_MODELO", "gemini-flash-lite-latest")
 
 PROMPT = """Você escreve roteiros de vídeos curtos (TikTok/Reels) para uma página
 brasileira de achados automotivos chamada Turbo Raiz Brasil. Tom: direto,
@@ -57,14 +57,14 @@ def modelo_fixo(p: dict) -> dict:
     }
 
 
-_modelo_escolhido = None
+_candidatos = None
 
 
-def _escolher_modelo(chave: str) -> str:
-    """Usa GEMINI_MODELO se existir; senão pega o 'flash-lite' (ou 'flash') mais novo disponível."""
-    global _modelo_escolhido
-    if _modelo_escolhido:
-        return _modelo_escolhido
+def _candidatos_modelo(chave: str) -> list[str]:
+    """Lista de modelos a tentar, do preferido ao reserva."""
+    global _candidatos
+    if _candidatos is not None:
+        return _candidatos
     try:
         r = requests.get("https://generativelanguage.googleapis.com/v1beta/models",
                          params={"key": chave, "pageSize": 200}, timeout=30)
@@ -74,43 +74,50 @@ def _escolher_modelo(chave: str) -> str:
     except Exception as e:
         print(f"[aviso] não consegui listar os modelos do Gemini ({e}).")
         nomes = []
-    if MODELO in nomes or not nomes:
-        _modelo_escolhido = MODELO
-    else:
-        estaveis = [n for n in nomes if "preview" not in n and "exp" not in n and "tts" not in n
-                    and "image" not in n and "live" not in n and n.startswith("gemini")]
-        lite = sorted([n for n in estaveis if "flash-lite" in n], reverse=True)
-        flash = sorted([n for n in estaveis if "flash" in n and "lite" not in n], reverse=True)
-        _modelo_escolhido = (lite or flash or estaveis or nomes)[0]
-    print(f"Modelo do Gemini: {_modelo_escolhido} (disponíveis: {len(nomes)}; ex.: {', '.join(nomes[:6])})")
-    return _modelo_escolhido
+    preferidos = [MODELO, "gemini-flash-lite-latest", "gemini-flash-latest"]
+    estaveis = [n for n in nomes if n.startswith("gemini") and not any(
+        x in n for x in ("preview", "exp", "tts", "image", "live", "embedding"))]
+    lite = sorted([n for n in estaveis if "flash-lite" in n], reverse=True)
+    flash = sorted([n for n in estaveis if "flash" in n and "lite" not in n], reverse=True)
+    ordem = []
+    for n in preferidos + lite + flash:
+        if n not in ordem and (not nomes or n in nomes):
+            ordem.append(n)
+    _candidatos = ordem[:5] or [MODELO]
+    return _candidatos
 
 
 def gerar(p: dict) -> dict:
     chave = os.getenv("GEMINI_API_KEY")
     if not chave:
         return modelo_fixo(p)
-    modelo = _escolher_modelo(chave.strip())
     prompt = PROMPT.format(nome=p["nome"], preco=_preco_br(p["preco"]),
                            nota=f"{p['avaliacao']:.1f}", vendas=p["vendas"])
-    try:
-        r = requests.post(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
-            params={"key": chave.strip()},
-            json={"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}},
-            timeout=60,
-        )
-        if not r.ok:
-            raise RuntimeError(f"{r.status_code}: {r.text[:300]}")
-        texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
-        dados = json.loads(texto)
-        assert len(dados["cenas"]) >= 3
-        # O preço na tela sempre vem do dado real, nunca da IA.
-        for c in dados["cenas"]:
-            if "PREÇO" in c["tela"].upper() or "R$" in c["tela"]:
-                c["tela"] = f"R$ {_preco_br(p['preco'])}"
-        return dados
-    except Exception as e:
-        print(f"[aviso] Gemini falhou ({e}); usando roteiro padrão.")
-        return modelo_fixo(p)
+    for modelo in _candidatos_modelo(chave.strip()):
+        try:
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{modelo}:generateContent",
+                params={"key": chave.strip()},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json", "temperature": 0.8}},
+                timeout=60,
+            )
+            if r.status_code == 404:
+                print(f"[aviso] modelo {modelo} indisponível; tentando outro.")
+                continue
+            if not r.ok:
+                raise RuntimeError(f"{r.status_code}: {r.text[:200]}")
+            texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
+            dados = json.loads(texto)
+            assert len(dados["cenas"]) >= 3
+            # O preço na tela sempre vem do dado real, nunca da IA.
+            for c in dados["cenas"]:
+                if "PREÇO" in c["tela"].upper() or "R$" in c["tela"]:
+                    c["tela"] = f"R$ {_preco_br(p['preco'])}"
+            print(f"Roteiro escrito pelo Gemini ({modelo}).")
+            return dados
+        except Exception as e:
+            print(f"[aviso] Gemini falhou com {modelo} ({str(e)[:150]}).")
+            break
+    print("[aviso] usando roteiro padrão.")
+    return modelo_fixo(p)
