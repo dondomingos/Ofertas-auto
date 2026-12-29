@@ -130,7 +130,8 @@ def _piper(texto: str, saida: Path) -> bool:
     wav = saida.with_suffix(".piper.wav")
     subprocess.run(["piper", "-m", str(PIPER_MODELO), "-f", str(wav)], input=texto,
                    text=True, check=True, capture_output=True)
-    _run(["ffmpeg", "-y", "-i", str(wav), str(saida)])
+    # o Piper fala devagar: acelera um pouco para ritmo de anúncio
+    _run(["ffmpeg", "-y", "-i", str(wav), "-af", "atempo=1.15", str(saida)])
     return saida.exists() and saida.stat().st_size > 1000
 
 

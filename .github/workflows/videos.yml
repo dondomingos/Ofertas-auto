@@ -21,7 +21,7 @@ concurrency:
 jobs:
   videos:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
 
@@ -59,6 +59,15 @@ jobs:
           MODO: ${{ github.event.inputs.modo || 'normal' }}
           PYTHONUNBUFFERED: "1"
         run: python videos.py
+
+      - name: Guardar os vídeos (3 dias)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: saida/*.mp4
+          retention-days: 3
+          if-no-files-found: ignore
 
       - name: Salvar aprovações
         if: ${{ github.event.inputs.modo != 'teste' }}

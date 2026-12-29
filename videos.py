@@ -44,7 +44,7 @@ def produto_teste() -> dict:
 
 
 def main() -> None:
-    from video import gerar_video  # importa aqui para o erro de dependência ficar claro
+    from motion import gerar_video  # vídeo com motion design
 
     token, admin = os.getenv("TELEGRAM_TOKEN"), os.getenv("TELEGRAM_ADMIN")
     if not token or not admin:
