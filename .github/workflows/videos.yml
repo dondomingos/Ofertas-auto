@@ -35,6 +35,20 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
           pip install -r requirements.txt
 
+      - name: Guardar a voz do Piper entre execuções
+        uses: actions/cache@v4
+        with:
+          path: vozes
+          key: piper-pt_BR-faber-medium
+
+      - name: Baixar a voz do Piper (só na primeira vez)
+        run: |
+          mkdir -p vozes
+          base=https://huggingface.co/rhasspy/piper-voices/resolve/main/pt/pt_BR/faber/medium
+          [ -f vozes/pt_BR-faber-medium.onnx ] || curl -sSfL -o vozes/pt_BR-faber-medium.onnx $base/pt_BR-faber-medium.onnx
+          [ -f vozes/pt_BR-faber-medium.onnx.json ] || curl -sSfL -o vozes/pt_BR-faber-medium.onnx.json $base/pt_BR-faber-medium.onnx.json
+          ls -la vozes
+
       - name: Gerar e enviar vídeos
         env:
           SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}

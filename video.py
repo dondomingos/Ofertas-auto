@@ -120,12 +120,35 @@ async def _tts(texto: str, saida: Path):
     await edge_tts.Communicate(texto, VOZ, rate="+8%").save(str(saida))
 
 
+PIPER_MODELO = Path(__file__).parent / "vozes" / "pt_BR-faber-medium.onnx"
+_edge_ok = True
+
+
+def _piper(texto: str, saida: Path) -> bool:
+    if not PIPER_MODELO.exists():
+        return False
+    wav = saida.with_suffix(".piper.wav")
+    subprocess.run(["piper", "-m", str(PIPER_MODELO), "-f", str(wav)], input=texto,
+                   text=True, check=True, capture_output=True)
+    _run(["ffmpeg", "-y", "-i", str(wav), str(saida)])
+    return saida.exists() and saida.stat().st_size > 1000
+
+
 def narrar(texto: str, saida: Path) -> bool:
+    """Tenta a voz neural do edge-tts; se falhar, usa o Piper (offline)."""
+    global _edge_ok
+    if _edge_ok:
+        try:
+            asyncio.run(_tts(texto, saida))
+            if saida.exists() and saida.stat().st_size > 1000:
+                return True
+        except Exception as e:
+            print(f"[aviso] edge-tts indisponível ({str(e)[:80]}); usando Piper.")
+        _edge_ok = False
     try:
-        asyncio.run(_tts(texto, saida))
-        return saida.exists() and saida.stat().st_size > 1000
+        return _piper(texto, saida)
     except Exception as e:
-        print(f"[aviso] narração falhou ({e}); vídeo sai sem voz.")
+        print(f"[aviso] Piper falhou ({str(e)[:120]}); vídeo sai sem voz.")
         return False
 
 
