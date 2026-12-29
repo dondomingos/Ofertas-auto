@@ -27,9 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -43,6 +43,7 @@ jobs:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
           TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
+          PYTHONUNBUFFERED: "1"
           FONTE: ${{ github.event.inputs.fonte || 'shopee' }}
           MODO_TESTE: ${{ github.event.inputs.modo_teste == 'true' && '1' || '0' }}
         run: python main.py

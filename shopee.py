@@ -37,7 +37,17 @@ class ShopeeAPI:
         self.app_id = app_id
         self.secret = secret
 
-    def _post(self, query: str, variables: dict) -> dict:
+    def _post(self, query: str, variables: dict, tentativas: int = 3) -> dict:
+        """Chama a API com novas tentativas para erros temporários (ex.: 10000)."""
+        for i in range(tentativas):
+            try:
+                return self._post_uma_vez(query, variables)
+            except Exception:
+                if i == tentativas - 1:
+                    raise
+                time.sleep(3 * (i + 1))
+
+    def _post_uma_vez(self, query: str, variables: dict) -> dict:
         payload = json.dumps({"query": query, "variables": variables}, separators=(",", ":"))
         ts = str(int(time.time()))
         assinatura = hashlib.sha256(

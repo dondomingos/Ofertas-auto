@@ -89,22 +89,24 @@ def main() -> None:
         print(f"Fora do horário de posts ({hora}h). Só coletei preços.")
 
     tg = None
-    if not teste and dentro_horario:
+    if not teste and dentro_horario and (auto or revisar):
         token = os.getenv("TELEGRAM_TOKEN")
-        if not token or not os.getenv("TELEGRAM_CANAL"):
-            sys.exit("Faltam os Secrets TELEGRAM_TOKEN e TELEGRAM_CANAL.")
-        tg = Telegram(token)
+        if token and (os.getenv("TELEGRAM_CANAL") or fonte == "amostra"):
+            tg = Telegram(token)
+        else:
+            print("[aviso] Secrets do Telegram não cadastrados: nada foi publicado.")
 
     canal, admin = os.getenv("TELEGRAM_CANAL"), os.getenv("TELEGRAM_ADMIN")
     if fonte == "amostra":
         # Dados de teste nunca vão para o canal público: só para o seu chat.
         canal = admin
         if tg and not admin:
-            sys.exit("Para testar com a amostra, cadastre o Secret TELEGRAM_ADMIN.")
+            print("[aviso] Para testar com a amostra, cadastre o Secret TELEGRAM_ADMIN.")
+            tg = None
     for pts, motivo, p in auto:
         texto = formatar_post(p, motivo)
         print(f"\n[POSTAR score {pts}] {motivo}\n{texto}")
-        if tg:
+        if tg and canal:
             tg.enviar(canal, texto, p["imagem"])
             db.registrar_post(con, p["id"], p["preco"], "canal")
             time.sleep(3)
