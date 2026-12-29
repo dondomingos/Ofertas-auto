@@ -107,16 +107,22 @@ def main() -> None:
         texto = formatar_post(p, motivo)
         print(f"\n[POSTAR score {pts}] {motivo}\n{texto}")
         if tg and canal:
-            tg.enviar(canal, texto, p["imagem"])
-            db.registrar_post(con, p["id"], p["preco"], "canal")
+            try:
+                tg.enviar(canal.strip(), texto, p["imagem"])
+                db.registrar_post(con, p["id"], p["preco"], "canal")
+            except Exception as e:
+                print(f"[erro] {e}")
             time.sleep(3)
 
     for pts, motivo, p in revisar:
         texto = f"👀 <b>Revisar</b> (score {pts}: {motivo})\n\n" + formatar_post(p, motivo)
         print(f"\n[REVISAR score {pts}] {motivo} | {p['nome'][:60]}")
         if tg and admin:
-            tg.enviar(admin, texto, p["imagem"])
-            db.registrar_post(con, p["id"], p["preco"], "revisao")
+            try:
+                tg.enviar(admin.strip(), texto, p["imagem"])
+                db.registrar_post(con, p["id"], p["preco"], "revisao")
+            except Exception as e:
+                print(f"[erro] {e}")
 
     db.limpar_antigos(con, config.DIAS_HISTORICO)
     con.commit()

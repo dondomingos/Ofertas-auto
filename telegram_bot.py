@@ -21,6 +21,9 @@ def formatar_post(p: dict, motivo: str) -> str:
 
 class Telegram:
     def __init__(self, token: str):
+        token = token.strip().strip('"').strip("'")
+        if token.lower().startswith("bot"):
+            token = token[3:]
         self.base = f"https://api.telegram.org/bot{token}"
 
     def enviar(self, chat_id: str, texto: str, imagem: str = "") -> None:
@@ -39,4 +42,9 @@ class Telegram:
             timeout=30,
         )
         if not r.ok:
-            raise RuntimeError(f"Telegram recusou o envio: {r.status_code} {r.text[:200]}")
+            dica = {
+                404: "token inválido: confira o TELEGRAM_TOKEN (formato 123456789:AA...)",
+                400: "chat não encontrado: confira o id/@canal e se você tocou em Iniciar no bot",
+                403: "o bot não pode falar nesse chat: inicie a conversa ou torne-o admin do canal",
+            }.get(r.status_code, "")
+            raise RuntimeError(f"Telegram recusou o envio ({r.status_code}) {dica} | {r.text[:150]}")
