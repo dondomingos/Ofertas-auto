@@ -37,10 +37,23 @@ def enviar_video(token: str, chat: str, arquivo: Path, legenda: str) -> None:
 
 
 def produto_teste() -> dict:
+    import random
+    import time
     api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
-    itens = [p for p in api.buscar("suporte celular carro", 20) if p["imagem"] and p["avaliacao"] >= 4.6]
-    itens.sort(key=lambda p: p["vendas"], reverse=True)
-    return itens[0]
+    palavras = ["compressor ar portatil pneu", "aspirador automotivo", "suporte celular carro",
+                "carregador veicular", "camera de re"]
+    random.shuffle(palavras)
+    for palavra in palavras:
+        try:
+            itens = [p for p in api.buscar(palavra, 20) if p["imagem"] and p["avaliacao"] >= 4.6]
+        except Exception as e:
+            print(f"[aviso] busca '{palavra}' falhou: {str(e)[:80]}")
+            time.sleep(5)
+            continue
+        if itens:
+            itens.sort(key=lambda p: p["vendas"], reverse=True)
+            return itens[0]
+    raise RuntimeError("A Shopee não respondeu em nenhuma busca de teste.")
 
 
 def main() -> None:
