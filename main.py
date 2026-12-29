@@ -125,7 +125,11 @@ def main() -> None:
             time.sleep(3)
 
     for pts, motivo, p in revisar:
-        texto = f"👀 <b>Revisar</b> (score {pts}: {motivo})\n\n" + formatar_post(p, motivo)
+        com = p["preco"] * p["comissao"]
+        valor = f"{com:.2f}".replace(".", ",")
+        cabecalho = (f"👀 <b>Revisar</b> (score {pts}: {motivo})\n"
+                     f"💰 Sua comissão estimada: R$ {valor} ({p['comissao']:.0%}) por venda\n\n")
+        texto = cabecalho + formatar_post(p, motivo)
         print(f"\n[REVISAR score {pts}] {motivo} | {p['nome'][:60]}")
         if tg and admin:
             try:
