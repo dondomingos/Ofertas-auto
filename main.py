@@ -79,8 +79,18 @@ def main() -> None:
             db.registrar_preco(con, p["id"], p["preco"])
 
     candidatos.sort(key=lambda c: c[0], reverse=True)
-    auto = [c for c in candidatos if c[0] >= config.SCORE_AUTO][: config.MAX_POSTS_POR_EXECUCAO]
-    revisar = [c for c in candidatos if c[0] < config.SCORE_AUTO][: config.MAX_REVISOES_POR_EXECUCAO]
+    hoje_brt = datetime.now(BRT)
+    revisar_tudo = bool(config.REVISAR_TUDO_ATE) and hoje_brt.strftime("%Y-%m-%d") <= config.REVISAR_TUDO_ATE
+    if revisar_tudo:
+        print(f"Período de revisão total (até {config.REVISAR_TUDO_ATE}): nada vai direto para o canal.")
+        auto = []
+        fila_revisao = candidatos
+    else:
+        auto = [c for c in candidatos if c[0] >= config.SCORE_AUTO][: config.MAX_POSTS_POR_EXECUCAO]
+        fila_revisao = [c for c in candidatos if c[0] < config.SCORE_AUTO]
+    inicio_dia = hoje_brt.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc).isoformat()
+    restantes_hoje = max(0, config.MAX_REVISOES_POR_DIA - db.contar_hoje(con, "revisao", inicio_dia))
+    revisar = fila_revisao[: min(config.MAX_REVISOES_POR_EXECUCAO, restantes_hoje)]
     print(f"Ofertas boas: {len(candidatos)} | postar: {len(auto)} | revisar: {len(revisar)}")
 
     hora = datetime.now(BRT).hour

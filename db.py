@@ -71,3 +71,10 @@ def limpar_antigos(con, dias: int) -> None:
     limite = (agora() - timedelta(days=dias)).isoformat()
     con.execute("DELETE FROM precos WHERE coletado_em < ?", (limite,))
     con.execute("DELETE FROM posts WHERE postado_em < ?", (limite,))
+
+
+def contar_hoje(con, destino: str, inicio_dia_iso: str) -> int:
+    return con.execute(
+        "SELECT COUNT(*) FROM posts WHERE destino = ? AND postado_em >= ?",
+        (destino, inicio_dia_iso),
+    ).fetchone()[0]

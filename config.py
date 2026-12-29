@@ -52,9 +52,15 @@ PRECO_MAXIMO = 600.0
 SCORE_AUTO = 70
 SCORE_REVISAO = 50
 
+# Período de revisão total: até esta data (inclusive), NADA vai direto
+# para o canal; tudo passa pelo seu chat privado. Apague a data ("")
+# ou coloque uma data passada para liberar a postagem automática.
+REVISAR_TUDO_ATE = "2027-01-05"
+
 # Limites de postagem.
 MAX_POSTS_POR_EXECUCAO = 3
-MAX_REVISOES_POR_EXECUCAO = 5
+MAX_REVISOES_POR_EXECUCAO = 3
+MAX_REVISOES_POR_DIA = 15     # para não lotar o seu chat
 DIAS_SEM_REPETIR = 7          # não reposta o mesmo produto antes disso...
 QUEDA_PARA_REPOSTAR = 0.10    # ...a não ser que o preço caia mais 10%
 HORA_INICIO_POSTS = 7         # horário de Brasília
