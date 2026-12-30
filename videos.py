@@ -134,6 +134,10 @@ def main() -> None:
         produtos = [produto_teste()]
         print(f"Modo teste: {produtos[0]['nome'][:70]}")
     elif modo == "desafio":
+        from datetime import date
+        if date.today().isoformat() > os.getenv("DESAFIO_ATE", "2027-01-05"):
+            print("Desafio encerrado. Nada a fazer.")
+            return
         produtos = produtos_desafio(int(os.getenv("QTD", "2")))
         print(f"Modo desafio: {len(produtos)} produtos")
     else:
@@ -155,6 +159,14 @@ def main() -> None:
                        f"Link de afiliado: {p['link']}\n"
                        "Lembre de marcar como conteúdo de afiliado/IA ao postar.")
             enviar_video(token, admin, arq, legenda)
+            if modo == "desafio" and os.getenv("TELEGRAM_CANAL"):
+                from telegram_bot import Telegram, formatar_post
+                try:
+                    Telegram(token).enviar(os.environ["TELEGRAM_CANAL"].strip(), formatar_post(p, ""), p["imagem"])
+                    db.registrar_post(con, p["id"], p["preco"], "canal")
+                except Exception as e:
+                    print(f"[erro] canal: {e}")
+                db.registrar_post(con, p["id"], p["preco"], "tiktok")
             indice.append({"arquivo": arq.name, "produto_id": p["id"], "nome": p["nome"],
                            "preco": p["preco"], "link": p["link"], "legenda": r["legenda"],
                            "nome_curto": r.get("nome_curto", "")})
