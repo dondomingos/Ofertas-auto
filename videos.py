@@ -117,6 +117,53 @@ def publicar_no_canal(token: str) -> None:
     con.close()
 
 
+def montar_vitrine_inicial() -> None:
+    """Primeira carga da vitrine: produtos já publicados no TikTok + os 5 da página antiga."""
+    import time
+    import vitrine
+    api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
+    base = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/videos/"
+    lst = requests.get(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/?ref=videos",
+                       timeout=30).json()
+    publicados = []
+    for nome_idx in sorted(a["name"] for a in lst if a["name"].startswith("indice_")):
+        for it in requests.get(base + nome_idx, timeout=30).json():
+            if it["produto_id"] not in [x["produto_id"] for x in publicados]:
+                publicados.append(it)
+    antigos = ["câmera veicular espelho retrovisor dupla lente", "compressor ar portatil sem fio kodi m6",
+               "lavadora alta pressão vonder lav 1600", "central multimidia e-tech light 9",
+               "auxiliar de partida 4 em 1 compressor 150 psi"]
+    novos = []
+
+    def buscar(termo):
+        for _ in range(3):
+            try:
+                return api.buscar(termo, 20)
+            except Exception as e:
+                print(f"[aviso] busca '{termo[:40]}' falhou: {str(e)[:60]}")
+                time.sleep(5)
+        return []
+
+    for termo in antigos:  # do mais antigo ao mais novo (o último fica no topo)
+        res = [p for p in buscar(termo) if p["avaliacao"] >= 4.5 and p["imagem"]]
+        res.sort(key=lambda p: p["vendas"], reverse=True)
+        if res:
+            novos.append(res[0])
+            print(f"Vitrine: {res[0]['nome'][:60]} R$ {res[0]['preco']}")
+        time.sleep(2.5)
+    for it in publicados:
+        res = buscar(it["nome"][:60])
+        achado = next((p for p in res if p["id"] == it["produto_id"]), None)
+        if not achado:
+            achado = {"id": it["produto_id"], "nome": it["nome"], "preco": it["preco"],
+                      "avaliacao": 0, "vendas": 0, "imagem": "", "link": it["link"]}
+        achado["link"] = it["link"]
+        novos.append(achado)
+        print(f"Vitrine: {achado['nome'][:60]} R$ {achado['preco']}")
+        time.sleep(2.5)
+    vitrine.adicionar(novos)
+
+
 def main() -> None:
     from motion import gerar_video  # vídeo com motion design
 
@@ -129,6 +176,9 @@ def main() -> None:
     modo = os.getenv("MODO", "")
     if modo == "canal":
         publicar_no_canal(token)
+        return
+    if modo == "vitrine":
+        montar_vitrine_inicial()
         return
     if modo == "teste":
         produtos = [produto_teste()]
@@ -167,6 +217,8 @@ def main() -> None:
                 except Exception as e:
                     print(f"[erro] canal: {e}")
                 db.registrar_post(con, p["id"], p["preco"], "tiktok")
+                import vitrine
+                vitrine.adicionar([p])
             indice.append({"arquivo": arq.name, "produto_id": p["id"], "nome": p["nome"],
                            "preco": p["preco"], "link": p["link"], "legenda": r["legenda"],
                            "nome_curto": r.get("nome_curto", "")})

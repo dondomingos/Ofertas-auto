@@ -9,7 +9,7 @@ on:
       modo:
         description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
         type: choice
-        options: [normal, teste, desafio, canal]
+        options: [normal, teste, desafio, canal, vitrine]
         default: teste
 
 permissions:
@@ -102,4 +102,5 @@ jobs:
           git config user.name "bot-ofertas"
           git config user.email "bot-ofertas@users.noreply.github.com"
           git add data/ofertas.db
-          git diff --cached --quiet || (git commit -m "Atualiza aprovações e vídeos" && git pull --rebase -q && git push)
+          git add data/vitrine.json docs/ 2>/dev/null || true
+          git diff --cached --quiet || (git commit -m "Atualiza aprovações, vídeos e vitrine" && git pull --rebase -q && git push)
