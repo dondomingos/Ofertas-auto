@@ -27,7 +27,7 @@ Responda APENAS com JSON neste formato:
     {{"tela": "GANCHO EM ATÉ 5 PALAVRAS", "fala": "frase curta de gancho"}},
     {{"tela": "BENEFÍCIO 1 CURTO", "fala": "uma frase explicando"}},
     {{"tela": "BENEFÍCIO 2 CURTO", "fala": "uma frase explicando"}},
-    {{"tela": "PREÇO", "fala": "frase falando o preço"}},
+    {{"tela": "PREÇO", "fala": "frase falando o preço"}},   <- escreva exatamente PREÇO aqui
     {{"tela": "LINK NA BIO", "fala": "chamada final curta"}}
   ],
   "legenda": "legenda do post com 1 emoji, pergunta para engajar e 5 hashtags",
@@ -128,10 +128,13 @@ def gerar(p: dict) -> dict:
             texto = r.json()["candidates"][0]["content"]["parts"][0]["text"]
             dados = json.loads(texto)
             assert len(dados["cenas"]) >= 3
-            # O preço na tela sempre vem do dado real, nunca da IA.
+            # O preço na tela sempre vem do dado real, nunca da IA, e a
+            # penúltima cena é sempre a do preço (carimbo animado).
             for c in dados["cenas"]:
-                if "PREÇO" in c["tela"].upper() or "R$" in c["tela"]:
+                if "PREÇO" in c["tela"].upper() or "R$" in c["tela"] or "REAIS" in c["tela"].upper():
                     c["tela"] = f"R$ {_preco_br(p['preco'])}"
+            if not any(c["tela"].startswith("R$") for c in dados["cenas"]):
+                dados["cenas"][-2]["tela"] = f"R$ {_preco_br(p['preco'])}"
             print(f"Roteiro escrito pelo Gemini ({modelo}).")
             return dados
         except Exception as e:
