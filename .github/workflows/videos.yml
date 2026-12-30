@@ -3,7 +3,8 @@ name: Vídeos das ofertas aprovadas
 on:
   schedule:
     - cron: "17 13,18,23 * * *"   # 10h17, 15h17 e 20h17 em Brasília (modo normal)
-    - cron: "47 18,22 * * *"      # 15h47 e 19h47 em Brasília (desafio: 1 vídeo para o TikTok)
+    # O desafio (15h47 e 19h47) é disparado pela tarefa agendada do Claude via workflow_dispatch (modo=desafio),
+    # porque o cron do GitHub atrasa ou pula execuções.
   workflow_dispatch:
     inputs:
       modo:
@@ -65,8 +66,8 @@ jobs:
           TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          MODO: ${{ github.event.inputs.modo || (github.event.schedule == '47 18,22 * * *' && 'desafio') || 'normal' }}
-          QTD: ${{ github.event_name == 'schedule' && '1' || '2' }}
+          MODO: ${{ github.event.inputs.modo || 'normal' }}
+          QTD: ${{ (github.event_name == 'schedule' || github.event.inputs.modo == 'desafio') && '1' || '2' }}
           PYTHONUNBUFFERED: "1"
           GITHUB_TOKEN: ${{ github.token }}
         run: python videos.py
