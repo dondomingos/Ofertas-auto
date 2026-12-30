@@ -17,6 +17,7 @@ animado, linguagem de quem curte carro, sem exagero e sem prometer o que o
 produto não faz. Nunca diga que alguém comprou ou testou o produto.
 
 Produto: {nome}
+Veículo: {veiculo} (fale SÓ de {veiculo}; público: {publico})
 Preço: R$ {preco}
 Avaliação: {nota} estrelas, {vendas} vendidos
 
@@ -35,6 +36,15 @@ Responda APENAS com JSON neste formato:
 Cada "fala" com no máximo 14 palavras. "tela" sempre em MAIÚSCULAS."""
 
 
+MOTO = ("moto", "motociclista", "motoqueiro", "motoboy", "capacete", "bau", "baú", "viseira", "bike")
+
+
+def veiculo(p: dict) -> str:
+    """'moto' ou 'carro', pelo nome do produto e pela palavra-chave da busca."""
+    texto = f"{p.get('nome', '')} {p.get('palavra', '')}".lower()
+    return "moto" if any(x in texto for x in MOTO) else "carro"
+
+
 def _preco_br(v: float) -> str:
     return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
@@ -43,16 +53,22 @@ def modelo_fixo(p: dict) -> dict:
     nome = re.sub(r"\s+", " ", p["nome"]).strip()
     curto = " ".join(nome.split()[:4])
     preco = _preco_br(p["preco"])
+    if veiculo(p) == "moto":
+        gancho = {"tela": "ACHADO PRA QUEM ANDA DE MOTO", "fala": "Quem anda de moto precisa conhecer esse achado."}
+        tag = "#moto #motoboy #acessoriosmoto"
+    else:
+        gancho = {"tela": "ACHADO PRO SEU CARRO", "fala": "Olha esse achado que todo carro deveria ter."}
+        tag = "#carro #acessoriosautomotivos"
     return {
         "cenas": [
-            {"tela": "ACHADO PRO SEU CARRO", "fala": "Olha esse achado que todo carro deveria ter."},
+            gancho,
             {"tela": curto.upper(), "fala": f"{curto}, com nota {str(round(p['avaliacao'], 1)).replace('.', ',')} na Shopee."},
             {"tela": f"{p['vendas']:,} VENDIDOS".replace(",", "."), "fala": "Já tem muita gente usando no dia a dia."},
             {"tela": f"R$ {preco}", "fala": f"E sai por só {preco} reais."},
             {"tela": "LINK NA BIO", "fala": "O link tá na bio. Corre que o preço muda."},
         ],
-        "legenda": f"🚗 {curto} por R$ {preco}. Você usaria? Link na bio. "
-                   "#achadosshopee #acessoriosautomotivos #carro #turboraiz #linkdeafiliado",
+        "legenda": f"{'🏍️' if veiculo(p) == 'moto' else '🚗'} {curto} por R$ {preco}. Você usaria? Link na bio. "
+                   f"#achadosshopee {tag} #turboraiz #linkdeafiliado",
         "nome_curto": curto,
     }
 
@@ -91,7 +107,9 @@ def gerar(p: dict) -> dict:
     chave = os.getenv("GEMINI_API_KEY")
     if not chave:
         return modelo_fixo(p)
-    prompt = PROMPT.format(nome=p["nome"], preco=_preco_br(p["preco"]),
+    v = veiculo(p)
+    publico = "motociclistas e motoboys" if v == "moto" else "quem tem carro"
+    prompt = PROMPT.format(nome=p["nome"], veiculo=v, publico=publico, preco=_preco_br(p["preco"]),
                            nota=f"{p['avaliacao']:.1f}", vendas=p["vendas"])
     for modelo in _candidatos_modelo(chave.strip()):
         try:
