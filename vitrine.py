@@ -89,7 +89,8 @@ def gerar_html(itens: list[dict] | None = None) -> None:
   .contagem {{ color:var(--cinza); font-weight:700; letter-spacing:1px; font-size:14px; padding:4px 2px; }}
   .card {{ background:var(--card); border:1px solid #262626; border-radius:22px; padding:16px;
            display:grid; grid-template-columns:120px 1fr; gap:14px; }}
-  .foto img {{ width:120px; height:120px; object-fit:contain; background:#fff; border-radius:14px; }}
+  .foto {{ display:block; width:120px; height:120px; overflow:hidden; border-radius:14px; background:#fff; }}
+  .foto img {{ width:120px; height:120px; object-fit:contain; color:transparent; font-size:0; }}
   .topo {{ display:flex; gap:10px; align-items:center; }}
   .num {{ background:var(--y); color:#111; font-family:Anton, Impact, sans-serif; padding:2px 10px; border-radius:8px; }}
   .nota {{ color:var(--y); font-weight:700; }}
