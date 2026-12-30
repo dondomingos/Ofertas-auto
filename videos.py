@@ -56,6 +56,42 @@ def produto_teste() -> dict:
     raise RuntimeError("A Shopee não respondeu em nenhuma busca de teste.")
 
 
+def produtos_desafio(n: int = 2) -> list[dict]:
+    """Produtos baratos, bem avaliados e muito vendidos: compra por impulso."""
+    import random
+    import time
+    import config
+    api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
+    palavras = list(config.PALAVRAS_CHAVE)
+    random.shuffle(palavras)
+    con = db.conectar()
+    vistos, bons = set(), []
+    for palavra in palavras[:10]:
+        try:
+            for p in api.buscar(palavra, 20):
+                if (p["id"] in vistos or not p["imagem"] or p["preco"] > 50 or p["preco"] < 12
+                        or p["avaliacao"] < 4.7 or p["vendas"] < 500):
+                    continue
+                if con.execute("SELECT 1 FROM posts WHERE produto_id = ? AND destino = 'tiktok'",
+                               (p["id"],)).fetchone():
+                    continue
+                vistos.add(p["id"])
+                bons.append(p)
+        except Exception as e:
+            print(f"[aviso] busca '{palavra}' falhou: {str(e)[:80]}")
+        time.sleep(2.5)
+    bons.sort(key=lambda p: (p["vendas"] * p["avaliacao"] * (1 + p["comissao"])), reverse=True)
+    escolhidos, palavras_usadas = [], set()
+    for p in bons:  # variedade: um produto por palavra-chave
+        if p["palavra"] not in palavras_usadas:
+            escolhidos.append(p)
+            palavras_usadas.add(p["palavra"])
+        if len(escolhidos) == n:
+            break
+    con.close()
+    return escolhidos
+
+
 def main() -> None:
     from motion import gerar_video  # vídeo com motion design
 
@@ -65,9 +101,13 @@ def main() -> None:
     SAIDA.mkdir(exist_ok=True)
     con = db.conectar()
 
-    if os.getenv("MODO", "") == "teste":
+    modo = os.getenv("MODO", "")
+    if modo == "teste":
         produtos = [produto_teste()]
         print(f"Modo teste: {produtos[0]['nome'][:70]}")
+    elif modo == "desafio":
+        produtos = produtos_desafio(int(os.getenv("QTD", "2")))
+        print(f"Modo desafio: {len(produtos)} produtos")
     else:
         novos = aprovacao.buscar_aprovados(con, token)
         print(f"Aprovados agora pelo canal: {len(novos)}")
@@ -75,6 +115,8 @@ def main() -> None:
         produtos = [p for p in (db.produto_por_id(con, i) for i in ids) if p]
         print(f"Vídeos a gerar: {len(produtos)}")
 
+    import json
+    indice = []
     for p in produtos:
         try:
             r = roteiro.gerar(p)
@@ -85,13 +127,17 @@ def main() -> None:
                        f"Link de afiliado: {p['link']}\n"
                        "Lembre de marcar como conteúdo de afiliado/IA ao postar.")
             enviar_video(token, admin, arq, legenda)
-            if os.getenv("MODO", "") != "teste":
+            indice.append({"arquivo": arq.name, "produto_id": p["id"], "nome": p["nome"],
+                           "preco": p["preco"], "link": p["link"], "legenda": r["legenda"],
+                           "nome_curto": r.get("nome_curto", "")})
+            if modo not in ("teste", "desafio"):
                 db.marcar_video_feito(con, p["id"])
             print(f"Enviado: {arq.name} ({arq.stat().st_size // 1024} KB)")
         except Exception as e:
             print(f"[erro] {p['id']}: {e}")
         con.commit()
     con.close()
+    (SAIDA / "indice.json").write_text(json.dumps(indice, ensure_ascii=False, indent=2), "utf-8")
 
 
 if __name__ == "__main__":
