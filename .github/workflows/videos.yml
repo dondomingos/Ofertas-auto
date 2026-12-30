@@ -68,6 +68,7 @@ jobs:
           MODO: ${{ github.event.inputs.modo || (github.event.schedule == '47 18,22 * * *' && 'desafio') || 'normal' }}
           QTD: ${{ github.event_name == 'schedule' && '1' || '2' }}
           PYTHONUNBUFFERED: "1"
+          GITHUB_TOKEN: ${{ github.token }}
         run: python videos.py
 
       - name: Guardar os vídeos (3 dias)

@@ -92,6 +92,18 @@ def produtos_desafio(n: int = 2) -> list[dict]:
     return escolhidos
 
 
+def _gh_headers() -> dict:
+    t = os.getenv("GITHUB_TOKEN")
+    return {"Authorization": f"Bearer {t}"} if t else {}
+
+
+def _listar_videos() -> list[dict]:
+    r = requests.get(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/?ref=videos",
+                     headers=_gh_headers(), timeout=30)
+    r.raise_for_status()
+    return r.json()
+
+
 def publicar_no_canal(token: str) -> None:
     """Publica no canal do Telegram as ofertas do último lote do desafio
     (o 'link na bio' do TikTok leva para o canal) e registra no banco."""
@@ -100,9 +112,7 @@ def publicar_no_canal(token: str) -> None:
     if not canal:
         sys.exit("Falta o Secret TELEGRAM_CANAL.")
     base = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/videos/"
-    api = requests.get(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/?ref=videos",
-                       timeout=30).json()
-    indices = sorted(a["name"] for a in api if a["name"].startswith("indice_"))
+    indices = sorted(a["name"] for a in _listar_videos() if a["name"].startswith("indice_"))
     itens = requests.get(base + indices[-1], timeout=30).json()
     con = db.conectar()
     tg = Telegram(token)
@@ -123,8 +133,7 @@ def montar_vitrine_inicial() -> None:
     import vitrine
     api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
     base = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/videos/"
-    lst = requests.get(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/?ref=videos",
-                       timeout=30).json()
+    lst = _listar_videos()
     publicados = []
     for nome_idx in sorted(a["name"] for a in lst if a["name"].startswith("indice_")):
         for it in requests.get(base + nome_idx, timeout=30).json():
