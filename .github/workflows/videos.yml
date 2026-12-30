@@ -8,7 +8,7 @@ on:
       modo:
         description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
         type: choice
-        options: [normal, teste, desafio]
+        options: [normal, teste, desafio, canal]
         default: teste
 
 permissions:
@@ -62,6 +62,7 @@ jobs:
           SHOPEE_SECRET: ${{ secrets.SHOPEE_SECRET }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_ADMIN: ${{ secrets.TELEGRAM_ADMIN }}
+          TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MODO: ${{ github.event.inputs.modo || 'normal' }}
           QTD: "2"

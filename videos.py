@@ -92,6 +92,31 @@ def produtos_desafio(n: int = 2) -> list[dict]:
     return escolhidos
 
 
+def publicar_no_canal(token: str) -> None:
+    """Publica no canal do Telegram as ofertas do último lote do desafio
+    (o 'link na bio' do TikTok leva para o canal) e registra no banco."""
+    from telegram_bot import Telegram, formatar_post
+    canal = os.getenv("TELEGRAM_CANAL", "").strip()
+    if not canal:
+        sys.exit("Falta o Secret TELEGRAM_CANAL.")
+    base = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/videos/"
+    api = requests.get(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/contents/?ref=videos",
+                       timeout=30).json()
+    indices = sorted(a["name"] for a in api if a["name"].startswith("indice_"))
+    itens = requests.get(base + indices[-1], timeout=30).json()
+    con = db.conectar()
+    tg = Telegram(token)
+    for it in itens:
+        p = {"nome": it["nome"], "preco": it["preco"], "link": it["link"], "loja": "Shopee",
+             "desconto_loja": 0, "avaliacao": 0, "vendas": 0}
+        tg.enviar(canal, formatar_post(p, ""))
+        db.registrar_post(con, it["produto_id"], it["preco"], "canal")
+        db.registrar_post(con, it["produto_id"], it["preco"], "tiktok")
+        print(f"Publicado no canal: {it['nome'][:60]}")
+    con.commit()
+    con.close()
+
+
 def main() -> None:
     from motion import gerar_video  # vídeo com motion design
 
@@ -102,6 +127,9 @@ def main() -> None:
     con = db.conectar()
 
     modo = os.getenv("MODO", "")
+    if modo == "canal":
+        publicar_no_canal(token)
+        return
     if modo == "teste":
         produtos = [produto_teste()]
         print(f"Modo teste: {produtos[0]['nome'][:70]}")
