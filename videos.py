@@ -227,6 +227,45 @@ def enviar_texto(token: str, chat: str, texto: str) -> None:
                   data={"chat_id": chat.strip(), "text": texto}, timeout=30)
 
 
+def buscar_nicho() -> None:
+    """Busca produtos por palavras-chave (env BUSCA, separadas por ';'), baixa as fotos
+    e publica a seleção na branch videos (busca.json + fotos). Também adiciona à vitrine."""
+    import json as _json
+    import time
+    import vitrine
+    api = ShopeeAPI(os.environ["SHOPEE_APP_ID"], os.environ["SHOPEE_SECRET"])
+    palavras = [p.strip() for p in os.getenv("BUSCA", "").split(";") if p.strip()]
+    escolhidos, vistos = [], set()
+    for palavra in palavras:
+        res = []
+        for _ in range(3):
+            try:
+                res = api.buscar(palavra, 30)
+                break
+            except Exception as e:
+                print(f"[aviso] busca '{palavra}' falhou: {str(e)[:60]}")
+                time.sleep(5)
+        bons = [p for p in res if p["imagem"] and p["avaliacao"] >= 4.6 and p["vendas"] >= 100
+                and 10 <= p["preco"] <= 200 and p["id"] not in vistos]
+        bons.sort(key=lambda p: p["vendas"] * (1 + p["comissao"]), reverse=True)
+        for p in bons[:2]:
+            vistos.add(p["id"])
+            try:
+                r = requests.get(p["imagem"], timeout=30)
+                r.raise_for_status()
+                nome_img = f"busca_{p['id'].split(':')[1]}.jpg"
+                (SAIDA / nome_img).write_bytes(r.content)
+                p["arquivo_foto"] = nome_img
+            except Exception as e:
+                print(f"[aviso] foto falhou: {e}")
+            escolhidos.append(p)
+            print(f"{palavra[:28]:28} | R$ {p['preco']:>7.2f} | {p['avaliacao']} | {p['vendas']:>6} vend | "
+                  f"{p['comissao']:.0%} | {p['nome'][:50]}")
+        time.sleep(2.5)
+    (SAIDA / "busca.json").write_text(_json.dumps(escolhidos, ensure_ascii=False, indent=1), "utf-8")
+    vitrine.adicionar([p for i, p in enumerate(escolhidos) if i % 2 == 0])  # o melhor de cada busca
+
+
 def main() -> None:
     from motion import gerar_video  # vídeo com motion design
 
@@ -242,6 +281,9 @@ def main() -> None:
         return
     if modo == "vitrine":
         montar_vitrine_inicial()
+        return
+    if modo == "busca":
+        buscar_nicho()
         return
     if modo in ("clipes", "auto"):
         import json as _json

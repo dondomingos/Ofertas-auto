@@ -10,8 +10,12 @@ on:
       modo:
         description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
         type: choice
-        options: [normal, teste, desafio, canal, vitrine, clipes, auto]
+        options: [normal, teste, desafio, canal, vitrine, clipes, auto, busca]
         default: teste
+      busca:
+        description: "Só para modo=busca: palavras-chave separadas por ;"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -67,6 +71,7 @@ jobs:
           TELEGRAM_CANAL: ${{ secrets.TELEGRAM_CANAL }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           MODO: ${{ github.event.inputs.modo || 'normal' }}
+          BUSCA: ${{ github.event.inputs.busca }}
           QTD: ${{ (github.event_name == 'schedule' || github.event.inputs.modo == 'desafio') && '1' || '2' }}
           PYTHONUNBUFFERED: "1"
           GITHUB_TOKEN: ${{ github.token }}
@@ -84,15 +89,16 @@ jobs:
       - name: Publicar os vídeos num link público (branch "videos")
         if: always()
         run: |
-          ls saida/*.mp4 >/dev/null 2>&1 || exit 0
+          ls saida/*.mp4 saida/busca.json >/dev/null 2>&1 || exit 0
           git config --global user.name "bot-ofertas"
           git config --global user.email "bot-ofertas@users.noreply.github.com"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub
           git init -q && git checkout -q -b videos
           git remote add origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
           git fetch -q --depth 1 origin videos 2>/dev/null && git checkout -q FETCH_HEAD -- . 2>/dev/null || true
-          cp $GITHUB_WORKSPACE/saida/*.mp4 .
-          cp $GITHUB_WORKSPACE/saida/indice.json "indice_$(date -u +%Y%m%d_%H%M%S).json"
+          cp $GITHUB_WORKSPACE/saida/*.mp4 . 2>/dev/null || true
+          cp $GITHUB_WORKSPACE/saida/busca*.jpg $GITHUB_WORKSPACE/saida/busca.json . 2>/dev/null || true
+          [ -f $GITHUB_WORKSPACE/saida/indice.json ] && cp $GITHUB_WORKSPACE/saida/indice.json "indice_$(date -u +%Y%m%d_%H%M%S).json" || true
           ls -t *.mp4 | tail -n +31 | xargs -r rm --   # guarda só os 30 mais recentes
           ls -t indice_*.json | tail -n +31 | xargs -r rm --
           git add -A && git commit -qm "Vídeos $(date -u +%F_%H%M)" && git push -q -f origin videos
