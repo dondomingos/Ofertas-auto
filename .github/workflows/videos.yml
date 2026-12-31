@@ -10,7 +10,7 @@ on:
       modo:
         description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
         type: choice
-        options: [normal, teste, desafio, canal, vitrine]
+        options: [normal, teste, desafio, canal, vitrine, clipes, auto]
         default: teste
 
 permissions:
@@ -99,7 +99,7 @@ jobs:
           echo "Base pública: https://raw.githubusercontent.com/${{ github.repository }}/videos/"
 
       - name: Salvar aprovações
-        if: ${{ github.event.inputs.modo != 'teste' }}
+        if: ${{ always() && github.event.inputs.modo != 'teste' }}
         run: |
           git config user.name "bot-ofertas"
           git config user.email "bot-ofertas@users.noreply.github.com"

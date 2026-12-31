@@ -173,6 +173,49 @@ def montar_vitrine_inicial() -> None:
     vitrine.adicionar(novos)
 
 
+def processar_clipes(con, token: str, admin: str) -> list[dict]:
+    """Clipes de IA enviados ao bot -> post final com gancho, preço e chamada."""
+    import clipe as montador
+    import vitrine
+    import json as _json
+    itens = {i["numero"]: i for i in vitrine.carregar()}
+    feitos = []
+    for c in aprovacao.pegar_clipes(con):
+        it = itens.get(c["numero"])
+        if not it:
+            enviar_texto(token, admin, f"⚠️ Recebi um vídeo, mas não achei o produto Nº {c['numero']} na vitrine. "
+                                       "Reenvie com o número certo na legenda.")
+            continue
+        if c.get("tamanho", 0) > 20 * 1024 * 1024:
+            enviar_texto(token, admin, "⚠️ O vídeo passou de 20 MB, limite do Telegram para bots. "
+                                       "Envie como vídeo comum (comprimido), não como arquivo.")
+            continue
+        p = {"id": it["id"], "nome": it["nome"], "preco": it["preco"], "avaliacao": it["nota"],
+             "vendas": it["vendas"], "imagem": it["imagem"], "link": it["link"], "palavra": "",
+             "comissao": 0, "desconto_loja": 0}
+        try:
+            bruto = SAIDA / f"bruto_{it['numero']}.mp4"
+            aprovacao.baixar_arquivo(token, c["file_id"], bruto)
+            r = roteiro.gerar(p)
+            arq = SAIDA / f"clipe_{it['numero']}_{int(__import__('time').time())}.mp4"
+            montador.montar(bruto, p, r, arq)
+            bruto.unlink(missing_ok=True)
+            enviar_video(token, admin, arq, f"🎬 Clipe pronto: Nº {it['numero']}. Vai para o TikTok no próximo horário.")
+            feitos.append({"arquivo": arq.name, "produto_id": p["id"], "nome": p["nome"], "preco": p["preco"],
+                           "link": p["link"], "legenda": r["legenda"], "nome_curto": r.get("nome_curto", ""),
+                           "tipo": "clipe_ia"})
+            print(f"Clipe montado: {arq.name}")
+        except Exception as e:
+            print(f"[erro] clipe Nº {c['numero']}: {e}")
+            enviar_texto(token, admin, f"⚠️ Não consegui montar o clipe Nº {c['numero']}: {str(e)[:150]}")
+    return feitos
+
+
+def enviar_texto(token: str, chat: str, texto: str) -> None:
+    requests.post(f"https://api.telegram.org/bot{token.strip()}/sendMessage",
+                  data={"chat_id": chat.strip(), "text": texto}, timeout=30)
+
+
 def main() -> None:
     from motion import gerar_video  # vídeo com motion design
 
@@ -189,6 +232,16 @@ def main() -> None:
     if modo == "vitrine":
         montar_vitrine_inicial()
         return
+    if modo in ("clipes", "auto"):
+        import json as _json
+        novos = aprovacao.buscar_aprovados(con, token)  # lê o Telegram (aprovações + clipes)
+        feitos = processar_clipes(con, token, admin)
+        con.commit()
+        if feitos or modo == "clipes":
+            (SAIDA / "indice.json").write_text(_json.dumps(feitos, ensure_ascii=False, indent=2), "utf-8")
+            con.close()
+            return
+        modo = "desafio"  # sem clipe na fila: segue com o vídeo padrão do desafio
     if modo == "teste":
         produtos = [produto_teste()]
         print(f"Modo teste: {produtos[0]['nome'][:70]}")
