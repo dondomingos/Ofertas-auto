@@ -57,8 +57,10 @@ def config(tipo):
     escolha = [i for i in itens_v if i.get("imagem")][:4]
     curtos = {"Cera": "CERA DE CARNAÚBA", "Capa": "CAPA DE CHUVA MOTO", "Fone": "FONE PRA CAPACETE",
               "TORVULIN": "AUXILIAR DE PARTIDA", "Central": "CENTRAL MULTIMÍDIA", "Lavadora": "LAVADORA",
-              "Retrovisor": "CÂMERA RETROVISOR"}
-    prods = [(next((v for k, v in curtos.items() if i["nome"].startswith(k)), i["nome"][:22].upper()),
+              "Retrovisor": "CÂMERA RETROVISOR",
+              "KIT led": "FAROL DE MILHA LED", "Barra de Luz": "LUZ LED DE TETO", "Suporte De Celular": "SUPORTE DE CELULAR",
+              "Ventilador": "VENTILADOR 12V/24V", "Carregador": "CARREGADOR VEICULAR", "Par Gancho": "GANCHO DE REDE"}
+    prods = [(next((v for k, v in curtos.items() if i["nome"].startswith(k)), " ".join(i["nome"].split()[:3]).upper()),
               i["preco"], i["imagem"]) for i in escolha]
     return dict(
         story=False, hora="19:47", topo_cards="ACHADOS DE HOJE", prods=prods,
