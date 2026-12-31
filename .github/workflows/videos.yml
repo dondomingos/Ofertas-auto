@@ -89,7 +89,7 @@ jobs:
       - name: Publicar os vídeos num link público (branch "videos")
         if: always()
         run: |
-          ls saida/*.mp4 saida/busca.json >/dev/null 2>&1 || exit 0
+          ls saida/*.mp4 saida/busca.json 2>/dev/null | grep -q . || exit 0
           git config --global user.name "bot-ofertas"
           git config --global user.email "bot-ofertas@users.noreply.github.com"
           rm -rf /tmp/pub && mkdir /tmp/pub && cd /tmp/pub

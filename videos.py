@@ -244,9 +244,10 @@ def buscar_nicho() -> None:
                 break
             except Exception as e:
                 print(f"[aviso] busca '{palavra}' falhou: {str(e)[:60]}")
-                time.sleep(5)
-        bons = [p for p in res if p["imagem"] and p["avaliacao"] >= 4.6 and p["vendas"] >= 100
-                and 10 <= p["preco"] <= 200 and p["id"] not in vistos]
+                time.sleep(8)
+        print(f"{palavra}: {len(res)} resultados")
+        bons = [p for p in res if p["imagem"] and p["avaliacao"] >= 4.5 and p["vendas"] >= 30
+                and 10 <= p["preco"] <= 250 and p["id"] not in vistos]
         bons.sort(key=lambda p: p["vendas"] * (1 + p["comissao"]), reverse=True)
         for p in bons[:2]:
             vistos.add(p["id"])
