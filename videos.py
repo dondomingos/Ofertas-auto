@@ -180,7 +180,14 @@ def processar_clipes(con, token: str, admin: str) -> list[dict]:
     import json as _json
     itens = {i["numero"]: i for i in vitrine.carregar()}
     feitos = []
-    for c in aprovacao.pegar_clipes(con):
+    fila = aprovacao.pegar_clipes(con)
+    # Clipes deixados direto na pasta entrada/ do repositório (nome: <número>_qualquer.mp4)
+    entrada = Path(__file__).parent / "entrada"
+    for arq_e in sorted(entrada.glob("*.mp4")) if entrada.exists() else []:
+        num = arq_e.name.split("_", 1)[0]
+        if num.isdigit():
+            fila.append({"arquivo_local": str(arq_e), "numero": int(num), "tamanho": 0})
+    for c in fila:
         it = itens.get(c["numero"])
         if not it:
             enviar_texto(token, admin, f"⚠️ Recebi um vídeo, mas não achei o produto Nº {c['numero']} na vitrine. "
@@ -195,7 +202,11 @@ def processar_clipes(con, token: str, admin: str) -> list[dict]:
              "comissao": 0, "desconto_loja": 0}
         try:
             bruto = SAIDA / f"bruto_{it['numero']}.mp4"
-            aprovacao.baixar_arquivo(token, c["file_id"], bruto)
+            if c.get("arquivo_local"):
+                import shutil
+                shutil.move(c["arquivo_local"], bruto)
+            else:
+                aprovacao.baixar_arquivo(token, c["file_id"], bruto)
             r = roteiro.gerar(p)
             arq = SAIDA / f"clipe_{it['numero']}_{int(__import__('time').time())}.mp4"
             montador.montar(bruto, p, r, arq)
