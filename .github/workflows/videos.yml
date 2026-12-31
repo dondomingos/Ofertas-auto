@@ -10,7 +10,7 @@ on:
       modo:
         description: "normal = aprovados no canal; teste = um produto qualquer, só para ver o vídeo"
         type: choice
-        options: [normal, teste, desafio, canal, vitrine, clipes, auto, busca]
+        options: [normal, teste, desafio, canal, vitrine, clipes, auto, busca, promo]
         default: teste
       busca:
         description: "Só para modo=busca: palavras-chave separadas por ;"

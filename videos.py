@@ -286,6 +286,14 @@ def main() -> None:
     if modo == "busca":
         buscar_nicho()
         return
+    if modo == "promo":
+        import promo
+        for tipo in ("carro", "caminhao"):
+            try:
+                promo.gerar(tipo, SAIDA / f"promo_{tipo}.mp4")
+            except Exception as e:
+                print(f"[erro] promo {tipo}: {e}")
+        return
     if modo in ("clipes", "auto"):
         import json as _json
         novos = aprovacao.buscar_aprovados(con, token)  # lê o Telegram (aprovações + clipes)
