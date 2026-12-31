@@ -54,7 +54,8 @@ def config(tipo):
                 fone="E o melhor: as ofertas chegam direto no seu celular.",
                 cta="Entra no nosso canal do Telegram. É grátis. Toca no link e vem."))
     itens_v = json.loads((RAIZ / "data" / "vitrine.json").read_text("utf-8"))
-    escolha = [i for i in itens_v if i.get("imagem")][:4]
+    caminhao = ("caminh", "cabine", "24v", "teto", "kombi")
+    escolha = [i for i in itens_v if i.get("imagem") and not any(x in i["nome"].lower() for x in caminhao)][:4]
     curtos = {"Cera": "CERA DE CARNAÚBA", "Capa": "CAPA DE CHUVA MOTO", "Fone": "FONE PRA CAPACETE",
               "TORVULIN": "AUXILIAR DE PARTIDA", "Central": "CENTRAL MULTIMÍDIA", "Lavadora": "LAVADORA",
               "Retrovisor": "CÂMERA RETROVISOR",
