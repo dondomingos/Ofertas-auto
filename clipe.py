@@ -130,7 +130,9 @@ def montar(clipe: Path, p: dict, roteiro: dict, saida: Path) -> Path:
         e = (tl - 0.15) / 0.3
         m.colar_escalado(fr, pr, W / 2, 1110, (1 + 0.8 * (1 - m.ease_out_back(e))) if e > 0 else 0, min(1, max(0, e * 3)), rot=-4)
         if nota:
-            info = m.texto_img(f"{str(round(nota, 1)).replace('.', ',')}  ·  {int(p.get('vendas') or 0):,} vendidos".replace(",", "."), base.FB, 48, BR)
+            vend = int(p.get('vendas') or 0)
+            txt = str(round(nota, 1)).replace('.', ',') + (f"  ·  {vend:,} vendidos".replace(",", ".") if vend else "")
+            info = m.texto_img(txt, base.FB, 48, BR)
             a = min(1, max(0, (tl - 0.5) * 3))
             m.colar_escalado(fr, info, W / 2 + 28, 1270, 1, a)
             m.colar_escalado(fr, m.estrela_img(Y, 22), W / 2 + 28 - info.width / 2 - 30, 1267, 1, a)
